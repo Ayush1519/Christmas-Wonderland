@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Christmas Wonderland</title>
+<meta name="claude:search" content="A 3D Christmas village game. Walk through snow, decorate a tree, roll and dress a snowman, open hidden presents and write a wish. Night-time winter scene with touch and keyboard controls.">
+<link href="https://fonts.googleapis.com/css2?family=Mountains+of+Christmas:wght@700&family=Nunito:wght@500;800&display=swap" rel="stylesheet">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#0b1a3a;color:#fff;font:500 14px Nunito,system-ui,sans-serif}
+canvas{display:block;touch-action:none}
+.g{position:fixed;background:rgba(14,28,62,.68);backdrop-filter:blur(10px);border:1px solid #ffffff30;border-radius:16px;padding:8px 12px}
+button,input,textarea{font:800 13px Nunito,sans-serif;color:#fff;background:#ffffff1c;border:1px solid #ffffff38;border-radius:10px;padding:8px 10px}
+button{cursor:pointer}button.on{background:#c62f3d;border-color:#ffd98a}
+#logo{top:calc(10px + env(safe-area-inset-top,0px));left:10px;font:700 22px 'Mountains of Christmas',serif;color:#ffd98a}
+#logo small{display:block;font:500 12px Nunito,sans-serif;color:#fff}
+#top{position:fixed;top:calc(10px + env(safe-area-inset-top,0px));right:10px;display:flex;gap:6px}
+#act{left:50%;transform:translateX(-50%);bottom:calc(22px + env(safe-area-inset-bottom,0px));background:#c62f3d;font-size:16px;white-space:nowrap}
+#bag{right:10px;bottom:calc(84px + env(safe-area-inset-bottom,0px));text-align:right}
+#joy{position:fixed;left:16px;bottom:calc(80px + env(safe-area-inset-bottom,0px));width:100px;height:100px;border-radius:50%;border:2px solid #fff6;background:#fff1;touch-action:none;display:none}
+#joy i{position:absolute;left:30px;top:30px;width:40px;height:40px;border-radius:50%;background:#ffd98a}
+#jump{position:fixed;right:16px;bottom:calc(150px + env(safe-area-inset-bottom,0px));display:none}
+@media(pointer:coarse){#joy,#jump{display:block}#hint{display:none}}
+#hint{left:10px;bottom:10px;font-size:12px}
+#ed{left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom,0px));max-height:38%;overflow:auto;text-align:center}
+#ed div{display:flex;flex-wrap:wrap;gap:5px;justify-content:center;margin:5px}
+.sw{width:28px;height:28px;padding:0}
+#card{left:50%;top:50%;transform:translate(-50%,-50%);width:min(340px,86vw);text-align:center}
+#card textarea{width:100%;box-sizing:border-box;height:90px}
+[hidden]{display:none!important}
+</style></head><body>
+<div class="g" id="logo">Christmas Wonderland<small id="hello"></small></div>
+<div id="top"><button class="g" style="position:static" id="snd">Sound off</button><button class="g" style="position:static" id="snw">Snow: soft</button><button class="g" style="position:static" id="set">Name</button></div>
+<div class="g" id="hint">WASD or arrows to walk, drag to look, space to jump, E to interact</div>
+<div id="joy"><i></i></div><button id="jump">Jump</button>
+<button class="g" id="act" hidden></button>
+<button class="g" id="bag">Collection</button>
+<div class="g" id="ed" hidden></div>
+<div class="g" id="card" hidden></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const T=THREE,$=id=>document.getElementById(id),R=(a,b)=>a+Math.random()*(b-a),V=(x,y,z)=>new T.Vector3(x,y,z);
+let S={name:'friend',tree:[],snow:[],balls:0,sname:'',gifts:[],stalls:[],wish:'',shape:0};
+try{Object.assign(S,JSON.parse(localStorage.getItem('xmas')||'{}'))}catch(e){}
+const save=()=>{try{localStorage.setItem('xmas',JSON.stringify(S))}catch(e){}};
+const phone=matchMedia('(pointer:coarse)').matches;
+const ren=new T.WebGLRenderer({antialias:!phone});ren.setPixelRatio(Math.min(devicePixelRatio,phone?1.4:2));ren.setSize(innerWidth,innerHeight);ren.shadowMap.enabled=true;ren.shadowMap.type=T.PCFSoftShadowMap;document.body.prepend(ren.domElement);
+const sc=new T.Scene();sc.background=new T.Color(0x0b1a3a);sc.fog=new T.Fog(0x14285a,35,120);
+const cam=new T.PerspectiveCamera(60,innerWidth/innerHeight,.1,400);
+onresize=()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();ren.setSize(innerWidth,innerHeight)};
+sc.add(new T.HemisphereLight(0x8fb2ff,0x34406a,.65));
+const sun=new T.DirectionalLight(0xbfd4ff,.65);sun.position.set(-25,40,15);sun.castShadow=true;sun.shadow.mapSize.set(phone?1024:2048,phone?1024:2048);Object.assign(sun.shadow.camera,{left:-45,right:45,top:45,bottom:-45});sc.add(sun);
+const mats={},M=(c,o)=>o?new T.MeshStandardMaterial({color:c,roughness:.8,...o}):mats[c]||(mats[c]=new T.MeshStandardMaterial({color:c,roughness:.8}));
+function add(p,g,m,x=0,y=0,z=0){const o=new T.Mesh(g,typeof m=='number'?M(m):m);o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;p.add(o);return o}
+const box=(a,b,c)=>new T.BoxGeometry(a,b,c),ball=r=>new T.SphereGeometry(r,20,14),cone=(r,h,s=16)=>new T.ConeGeometry(r,h,s),cyl=(a,b,h,s=12)=>new T.CylinderGeometry(a,b,h,s);
+const grp=(x=0,z=0,p=sc)=>{const g=new T.Group();g.position.set(x,0,z);p.add(g);return g};
+const glowTex=(()=>{const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d'),g=x.createRadialGradient(32,32,0,32,32,32);g.addColorStop(0,'#fff');g.addColorStop(1,'#fff0');x.fillStyle=g;x.fillRect(0,0,64,64);return new T.CanvasTexture(c)})();
+function glow(p,c,s,x,y,z){const o=new T.Sprite(new T.SpriteMaterial({map:glowTex,color:c,blending:T.AdditiveBlending,depthWrite:false,opacity:.7}));o.scale.set(s,s,1);o.position.set(x,y,z);p.add(o);return o}
+const walls=[],solid=(x,z,r)=>walls.push([x,z,r]);
+// ground, paths, lake
+const gg=new T.PlaneGeometry(220,220,110,110),gp=gg.attributes.position;
+for(let i=0;i<gp.count;i++){const d=Math.hypot(gp.getX(i),gp.getY(i));gp.setZ(i,d>42?(d-42)*.12+Math.sin(gp.getX(i)*.2)*1.5:0)}gg.computeVertexNormals();
+add(sc,gg,0xdfe9fb).rotation.x=-Math.PI/2;
+for(const[a,l,x,z]of[[0,56,0,0],[Math.PI/2,56,0,0]]){const p=add(sc,box(3.4,.04,l),0xaab9d8,x,0,z);p.rotation.y=a}
+const lake=add(sc,new T.CircleGeometry(9,48),M(0x6fa8d8,{roughness:.08,metalness:.6}),-19,.05,18);lake.rotation.x=-Math.PI/2;
+function pine(x,z,s){const g=grp(x,z);g.scale.setScalar(s);add(g,cyl(.25,.3,1),0x5b3a26,0,.5);for(let i=0;i<4;i++){add(g,cone(1.7-i*.32,1.5,10),0x17523f,0,1.5+i*.75);add(g,cone(1-i*.19,.6,10),0xeef4ff,0,2+i*.75)}solid(x,z,.6*s)}
+for(let i=0;i<90;i++){const a=i/90*6.283,d=R(34,52);pine(Math.cos(a)*d,Math.sin(a)*d,R(.8,1.8))}
+for(let i=0;i<14;i++){const a=i/14*6.283,h=R(22,42),x=Math.cos(a)*105,z=Math.sin(a)*105;add(sc,cone(R(20,30),h,7),M(0x34487a,{flatShading:true}),x,h/2,z);add(sc,cone(7.5,h*.3,7),M(0xe6eeff,{flatShading:true}),x,h*.87,z)}
+const smoke=[];
+function cottage(x,z,ry,w=5){const g=grp(x,z);g.rotation.y=ry;
+add(g,box(w,3,4),0xa8262f,0,1.5);for(let y=.4;y<3;y+=.5)add(g,box(w+.04,.05,4.04),0x7d1b24,0,y);
+const sh=new T.Shape();sh.moveTo(-2.6,0);sh.lineTo(0,2.3);sh.lineTo(2.6,0);
+const roof=add(g,new T.ExtrudeGeometry(sh,{depth:w+.6,bevelEnabled:true,bevelSize:.18,bevelThickness:.18}),0xf1f6ff,-(w+.6)/2,3);roof.rotation.y=Math.PI/2;
+add(g,box(.6,1.6,.6),0x6d3b30,w/4,4.6,-.6);add(g,box(.75,.2,.75),0xffffff,w/4,5.45,-.6);
+add(g,box(1,1.8,.1),0x1f5a40,0,.9,2.03);add(g,new T.TorusGeometry(.28,.09,8,18),0x2c7a46,0,1.35,2.12);
+for(const s of[-1,1]){add(g,box(1.1,1.1,.08),0xffffff,s*w/3,1.8,2.02);add(g,box(.9,.9,.1),M(0xffd27a,{emissive:0xffa933,emissiveIntensity:.9}),s*w/3,1.8,2.04);add(g,box(.07,.9,.12),0x6d3b30,s*w/3,1.8,2.05);glow(g,0xffaa44,2.4,s*w/3,1.8,2.4)}
+for(let i=0;i<12;i++)add(g,ball(.07),new T.MeshBasicMaterial({color:[0xff4455,0xffd54a,0x55e08a,0x55aaff][i%4]}),-w/2+i*w/11,2.95-Math.sin(i%4/3*3.14)*.12,2.35);
+g.updateMatrixWorld();for(let i=0;i<5;i++){const p=glow(sc,0x8893aa,1,0,0,0);p.material.blending=T.NormalBlending;smoke.push([p,g.localToWorld(V(w/4,5.6,-.6)),i/5])}
+solid(x,z,w*.55)}
+cottage(-10,-9,.5);cottage(10,-22,-.25);cottage(-11,-23,.3,4.5);cottage(24,3,-1.6);cottage(-25,-4,1.57);
+for(let i=-24;i<=24;i+=12)for(const[x,z]of[[2.6,i+4],[i+4,-2.6]]){const g=grp(x,z);add(g,cyl(.07,.1,3),0x1b2238,0,1.5);add(g,ball(.22),new T.MeshBasicMaterial({color:0xffe3a0}),0,3.1);glow(g,0xffb84d,3,0,3.1,0);solid(x,z,.2)}
+// sky
+const sp=[];for(let i=0;i<900;i++){const a=R(0,6.28),e=R(.08,1.5);sp.push(180*Math.cos(e)*Math.cos(a),180*Math.sin(e),180*Math.cos(e)*Math.sin(a))}
+const pts=(a,s,o)=>{const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(a,3));const p=new T.Points(g,new T.PointsMaterial({size:s,map:glowTex,transparent:true,depthWrite:false,...o}));p.frustumCulled=false;sc.add(p);return p};
+pts(sp,1.6,{fog:false});
+add(sc,ball(7),new T.MeshBasicMaterial({color:0xfff6da,fog:false}),-55,55,-110);glow(sc,0x9db8ff,45,-55,55,-108).material.fog=false;
+const fl=[];for(let i=0;i<4000;i++)fl.push(R(-35,35),R(0,22),R(-35,35));const snow=pts(fl,.2,{});snow.geometry.setDrawRange(0,1500);
+function deer(p,x,z){const g=grp(x,z,p);add(g,box(.45,.5,1),0x8a5a36,0,1);for(const a of[-.16,.16])for(const b of[-.35,.35])add(g,cyl(.06,.05,.8),0x6b4228,a,.4,b);add(g,ball(.27),0x8a5a36,0,1.5,.6);add(g,ball(.08),0xe0313f,0,1.47,.88);for(const a of[-1,1])add(g,cyl(.02,.04,.6),0xd9bd8b,a*.2,1.95,.55).rotation.z=-a*.5;return g}
+function sleigh(p){const g=grp(0,0,p);add(g,box(1.3,.7,2),0xb3202e,0,.8);add(g,box(1.35,.9,.25),0xb3202e,0,1.3,-1);for(const a of[-.6,.6])add(g,box(.08,.08,2.6),0xf2c14e,a,.15,.1);add(g,ball(.45),0xd62839,0,1.5,-.2);add(g,ball(.27),0xf0c09a,0,2.05,-.15);add(g,ball(.22),0xffffff,0,1.88,.02);add(g,cone(.27,.5),0xd62839,0,2.42,-.18);add(g,ball(.4),0x2c7a46,0,1.4,-.75);deer(g,-.6,2.6);deer(g,.6,2.6);deer(g,-.6,4);deer(g,.6,4);return g}
+const flyer=sleigh(sc);flyer.scale.setScalar(1.5);for(let i=1;i<9;i++)glow(flyer,0xffe9a8,1.4-i*.13,R(-.3,.3),.6,-1-i*.8);
+const parked=sleigh(sc);parked.position.set(20,0,-12);solid(20,-11,2);
+// zones: workshop, market, wish
+cottage(19,-19,-.6,7);
+function gift(p,x,z,s,c){const g=grp(x,z,p);add(g,box(s,s,s),c,0,s/2);add(g,box(s*1.03,s*1.03,s*.16),0xffd98a,0,s/2);add(g,box(s*.16,s*1.04,s*1.04),0xffd98a,0,s/2);return g}
+for(let i=0;i<7;i++)gift(sc,15+i*.8,-13.5-i*.35,R(.4,.8),[0x2f7de0,0x2c9a5b,0xc62f8a][i%3]);
+const GP=[[15,-11],[-15,-15],[27,10],[-28,9],[5,27],[-5,-31]],gifts=GP.map(([x,z],i)=>{const g=gift(sc,x,z,.8,0xd62839);g.visible=!S.gifts.includes(i);return g});
+const stalls=[[12,11],[18,11],[15,19]];
+stalls.forEach(([x,z],i)=>{const g=grp(x,z);add(g,box(3,1,1.4),0x7a4a2a,0,.5);for(const a of[-1.4,1.4])add(g,cyl(.08,.08,2.8),0x5b3a26,a,1.4);for(let k=0;k<8;k++)add(g,box(.42,.15,1.9),k%2?0xffffff:[0xc62f3d,0x1f7a53,0x2f5fc0][i],-1.47+k*.42,2.85);for(let k=0;k<5;k++)add(g,ball(.18),M([0xffd54a,0xff4455,0x55aaff][k%3],{metalness:.6,roughness:.25}),-1+k*.5,1.2,.2);glow(g,0xffbb55,4,0,2.3,0);solid(x,z,1.6)});
+const well=grp(-9,8);add(well,cyl(.9,1,.9),0x8894b0,0,.45);add(well,cone(1.3,.8),0xc62f3d,0,2.6);for(const a of[-.75,.75])add(well,cyl(.07,.07,2),0x5b3a26,a,1.4);glow(well,0xffe08a,3,0,1.5,0);solid(-9,8,1.1);
+// tree
+const SH=[['classic',1,1],['slim',.7,1.12],['wide',1.3,.88],['little',.7,.65]];
+const tree=grp(0,-13),body=new T.Group();tree.add(body);add(tree,cyl(.45,.55,1.2),0x5b3a26,0,.6);
+const hit=[];for(let i=0;i<6;i++){hit.push(add(body,cone(3-i*.4,2,32),0x176044,0,1.9+i*.95));add(body,new T.TorusGeometry((3-i*.4)*.94,.07,6,40),0xeef4ff,0,.93+i*.95).rotation.x=Math.PI/2}
+solid(0,-13,3);
+const strings=[0,1,2].map(()=>new T.Group()),[lights,gold,silver]=strings;
+for(let i=0;i<150;i++){const f=i/150,a=f*38,y=1.2+f*5.8,r=3*(1-f)+.2;const c=[0xff4455,0xffd54a,0x55e08a,0x55aaff][i%4];add(lights,ball(.06),new T.MeshBasicMaterial({color:c}),Math.cos(a)*r,y,Math.sin(a)*r);if(i%3==0)glow(lights,c,.6,Math.cos(a)*r,y,Math.sin(a)*r);[gold,silver].forEach((g,k)=>add(g,ball(.1),M(k?0xdde6f5:0xf2c14e,{metalness:.8,roughness:.3}),Math.cos(a*.5+k*3.14)*r,y,Math.sin(a*.5+k*3.14)*r))}
+strings.forEach(g=>{g.visible=false;body.add(g)});
+// snowman
+const man=grp(-17,-6.5);man.position.x=-17;const MB=[[1.1,1],[.8,2.6],[.55,3.75]],parts=[];
+MB.forEach(([r,y])=>parts.push(add(man,ball(r),0xfbfdff,0,y)));
+const showBalls=()=>parts.forEach((p,i)=>p.visible=i<S.balls);showBalls();solid(-17,-6.5,1.2);
+for(let i=0;i<40;i++){const a=R(0,6.28),d=R(2,7),m=add(sc,ball(R(.15,.5)),0xf6faff,-17+Math.cos(a)*d,0,-6.5+Math.sin(a)*d);m.scale.y=.4}
+// decorations
+function item(d){const g=new T.Group(),m=M(d.c,{metalness:.35,roughness:.3}),A=(geo,mt,x,y,z)=>add(g,geo,mt,x,y,z),t=d.t;
+if(t=='Bauble'){A(ball(.2),m,0,0,.1);A(cyl(.06,.06,.08),0xf2c14e,0,.22,.1)}
+if(t=='Ribbon'){for(const s of[-1,1]){A(cone(.16,.34,4),m,s*.16,0,.08).rotation.z=s*1.57;A(box(.09,.36,.04),m,s*.09,-.22,.05).rotation.z=s*.35}A(ball(.08),m,0,0,.1)}
+if(t=='Bell'){A(cyl(.08,.22,.3),m,0,0,.15);A(ball(.07),0xffd54a,0,-.17,.15)}
+if(t=='Candy cane'){A(cyl(.05,.05,.45),0xffffff,.1,-.1,.1);A(new T.TorusGeometry(.1,.05,8,16,3.14),m,0,.12,.1);for(let i=0;i<3;i++)A(cyl(.055,.055,.06),m,.1,-.25+i*.14,.1)}
+if(t=='Snowflake')for(let i=0;i<3;i++)A(box(.55,.05,.04),m,0,0,.1).rotation.z=i*1.047;
+if(t=='Star'){const s=new T.Shape();for(let i=0;i<10;i++){const a=i*.628+1.571,r=i%2?.18:.42;s[i?'lineTo':'moveTo'](Math.cos(a)*r,Math.sin(a)*r)}A(new T.ExtrudeGeometry(s,{depth:.1,bevelEnabled:false}),M(d.c,{emissive:d.c,emissiveIntensity:.6}),0,0,0);glow(g,d.c,1.6,0,0,.2)}
+if(t=='Name tag'){const c=document.createElement('canvas');c.width=256;c.height=96;const x=c.getContext('2d');x.fillStyle='#fff4dc';x.fillRect(0,0,256,96);x.fillStyle='#a8262f';x.font='bold 44px serif';x.textAlign='center';x.fillText(d.txt||S.name,128,62,240);A(new T.PlaneGeometry(.8,.3),new T.MeshBasicMaterial({map:new T.CanvasTexture(c)}),0,0,.15)}
+if(t=='Carrot')A(cone(.11,.6),0xff7a1a,0,0,.3).rotation.x=1.57;
+if(t=='Coal eye'||t=='Button'||t=='Smile stone'){const r=t=='Smile stone'?.045:t=='Button'?.1:.08;A(ball(r),0x141418,0,0,r*.5)}
+if(t=='Stick arm'){A(cyl(.04,.07,1.3),0x6b4228,0,0,.6).rotation.x=1.57;for(const s of[-1,1])A(cyl(.025,.03,.4),0x6b4228,s*.12,0,1.1).rotation.set(1.57,0,-s*.7)}
+if(t=='Glasses'){for(const s of[-1,1])A(new T.TorusGeometry(.11,.022,8,20),m,s*.14,0,.07);A(box(.08,.02,.02),m,0,0,.07)}
+return g}
+const made={tree:[],snow:[]},host={tree,snow:man};
+let mode=null,type='Bauble',color=0xd62839,sel=-1,undo=[],redo=[],hat,scarf;
+function draw(k){const g=host[k],sh=SH[S.shape];made[k].forEach(o=>g.remove(o));
+made[k]=S[k].map((d,i)=>{if(d.t=='Hat'||d.t=='Scarf')return new T.Group();const o=item(d),n=V(...d.n),p=V(...d.p);if(k=='tree')p.multiply(V(sh[1],sh[2],sh[1]));o.position.copy(p);o.quaternion.setFromUnitVectors(V(0,0,1),n);o.rotateZ(d.r);o.scale.setScalar(d.s);o.userData.i=i;g.add(o);return o});
+if(k=='tree')body.scale.set(sh[1],sh[2],sh[1]);
+else{[hat,scarf].forEach(o=>o&&man.remove(o));hat=scarf=null;
+for(const d of S.snow){const g2=new T.Group();if(d.t=='Scarf'){add(g2,new T.TorusGeometry(.46,.13,10,30),d.c,0,3.3).rotation.x=1.57;add(g2,box(.28,.8,.12),d.c,.25,2.95,.7).rotation.x=-.25;scarf&&man.remove(scarf);man.add(scarf=g2)}
+if(d.t=='Hat'){if(d.v){add(g2,ball(.46),d.c,0,4.12).scale.y=.8;add(g2,new T.TorusGeometry(.44,.09,8,24),0xffffff,0,4.13).rotation.x=1.57;add(g2,ball(.14),0xffffff,0,4.55)}else{add(g2,cyl(.62,.62,.08,24),d.c,0,4.17);add(g2,cyl(.38,.38,.65,24),d.c,0,4.52)}hat&&man.remove(hat);man.add(hat=g2)}}}}
+draw('tree');draw('snow');
+const change=f=>{undo.push(JSON.stringify(S[mode]));redo=[];f();save();draw(mode);panel()};
+function step(a,b){if(!a.length)return;b.push(JSON.stringify(S[mode]));S[mode]=JSON.parse(a.pop());sel=-1;save();draw(mode);panel()}
+const COL=[0xd62839,0xf2c14e,0x2f7de0,0x2c9a5b,0x9b4fd0,0xdde6f5,0x222230];
+function btn(p,t,f,on){const b=document.createElement('button');b.textContent=t;b.onclick=f;if(on)b.className='on';p.append(b);return b}
+function panel(){const e=$('ed');e.replaceChildren();const row=()=>e.appendChild(document.createElement('div'));
+const types=mode=='tree'?['Bauble','Ribbon','Bell','Candy cane',...(S.stalls.length?['Snowflake']:[]),...(S.stalls.length>1?['Name tag']:[]),...(S.gifts.length>2?['Star']:[])]:['Carrot','Coal eye','Smile stone','Button','Stick arm','Scarf','Hat','Glasses'];
+let r=row();types.forEach(t=>btn(r,t,()=>{type=t;sel=-1;if(t=='Scarf')change(()=>S.snow.push({t,c:color,p:[0,0,0],n:[0,0,1],r:0,s:1}));else if(t=='Hat')change(()=>{const v=S.snow.filter(d=>d.t=='Hat').length%2;S.snow=S.snow.filter(d=>d.t!='Hat');S.snow.push({t,v:1-v,c:color,p:[0,0,0],n:[0,0,1],r:0,s:1})});else panel()},t==type));
+r=row();COL.forEach(c=>{const b=btn(r,'',()=>{color=c;const d=S[mode][sel];if(d)change(()=>d.c=c);else if(mode=='snow'&&(type=='Scarf'||type=='Hat'))change(()=>S.snow.filter(d=>d.t==type).forEach(d=>d.c=c));else panel()},c==color);b.className='sw';b.style.background='#'+c.toString(16).padStart(6,'0');b.ariaLabel='Colour '+b.style.background;if(c==color)b.style.outline='3px solid #fff'});
+r=row();const edit=f=>()=>S[mode][sel]&&change(()=>f(S[mode][sel]));
+btn(r,'Rotate',edit(d=>d.r+=.52));btn(r,'Bigger',edit(d=>d.s=Math.min(2.5,d.s*1.2)));btn(r,'Smaller',edit(d=>d.s=Math.max(.4,d.s/1.2)));btn(r,'Remove',edit(()=>{S[mode].splice(sel,1);sel=-1}));btn(r,'Undo',()=>step(undo,redo));btn(r,'Redo',()=>step(redo,undo));btn(r,'Reset',()=>change(()=>{S[mode]=[];sel=-1}));
+r=row();if(mode=='tree'){['Lights','Gold garland','Silver garland'].forEach((t,i)=>btn(r,t,()=>{strings[i].visible=!strings[i].visible;panel()},strings[i].visible));btn(r,'Shape: '+SH[S.shape][0],()=>{S.shape=(S.shape+1)%4;save();draw('tree');panel()})}
+else{const n=document.createElement('input');n.placeholder='Name your snowman';n.value=S.sname;n.oninput=()=>{S.sname=n.value;save()};r.append(n);btn(r,'New snowman',()=>{S.balls=0;S.snow=[];S.sname='';save();showBalls();draw('snow');leave()})}
+btn(r,'Done',leave,true);
+const h=row();h.textContent=sel<0?'Tap the '+(mode=='tree'?'tree':'snowman')+' to place. Drag a piece to move it.':'Piece selected'}
+const ui=v=>['act','bag','joy','jump','hint'].forEach(i=>$(i).style.visibility=v);
+let yaw=0,pitch=.35,dist=8;
+function enter(m){mode=m;type=m=='tree'?'Bauble':'Carrot';sel=-1;undo=[];redo=[];yaw=0;pitch=m=='tree'?.2:.1;dist=m=='tree'?13:8;if(innerWidth<600)dist*=1.4;ui('hidden');$('ed').hidden=false;panel()}
+function leave(){mode=null;dist=8;ui('');$('ed').hidden=true}
+// player
+const me=grp(0,6);add(me,cyl(.3,.48,.8),0x1f8a58,0,.8);add(me,ball(.32),0xf0c09a,0,1.45);add(me,cone(.34,.7),0xd62839,0,1.95);add(me,ball(.1),0xffffff,0,2.32);for(const a of[-.1,.1])add(me,ball(.045),0x141418,a,1.5,.3);
+const feet=[-.18,.18].map(a=>add(me,box(.22,.4,.35),0x6d2a20,a,.2));
+let roll=null,rolled=0,vy=0,keys={},joy=[0,0],near=null,snowing=0,audio=null;
+const say=(h,f)=>{const c=$('card');c.innerHTML=h;c.hidden=false;btn(c,'Close',()=>c.hidden=true);f&&f(c)};
+function chime(){if(!audio)return;[659,784,988].forEach((f,i)=>{const o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime+i*.13;o.frequency.value=f;g.gain.setValueAtTime(.12,t);g.gain.exponentialRampToValueAtTime(.001,t+.6);o.connect(g).connect(audio.destination);o.start(t);o.stop(t+.6)})}
+function wish(){say('<h3>Make a Christmas wish</h3><textarea maxlength="200" aria-label="Your wish"></textarea><p></p>',c=>{const t=c.querySelector('textarea');t.value=S.wish;btn(c,'Save and copy wish',e=>{S.wish=t.value;save();chime();const m=c.querySelector('p');m.textContent='Saved.';navigator.clipboard?.writeText('My Christmas wish: '+t.value).then(()=>m.textContent='Saved and copied. Paste it to share.').catch(()=>{})})})}
+function spots(){const L=[[0,-13,5,'Decorate tree',()=>enter('tree')],[-9,8,3,'Make a wish',wish],[20,-11,4,'Meet Santa',()=>{chime();say('<h3>Ho ho ho!</h3><p>Six red presents are hidden around the village. Find them all, '+S.name.replace(/</g,'')+'.</p>')}]];
+if(S.balls<3)L.push([-17,-6.5,9,roll?'Stack this snowball':'Roll snowball '+(S.balls+1)+' of 3',()=>{if(!roll){roll=add(sc,ball(1),0xfbfdff);rolled=0}else if(rolled>=1){sc.remove(roll);roll=null;S.balls++;save();showBalls();chime();if(S.balls==3)enter('snow')}else say('<p>Walk around to make the snowball bigger first.</p>')}]);else L.push([-17,-6.5,4,'Dress your snowman',()=>enter('snow')]);
+GP.forEach(([x,z],i)=>{if(!S.gifts.includes(i))L.push([x,z,2.2,'Open present',()=>{S.gifts.push(i);save();gifts[i].visible=false;chime();say('<h3>A surprise!</h3><p>'+['A tiny wooden train.','A jar of gingerbread.','A pair of woolly mittens.','A snow globe.','A music box.','A golden acorn.'][i]+'</p><p>'+S.gifts.length+' of 6 found'+(S.gifts.length==3?'. Star topper unlocked.':'.')+'</p>')}])});
+stalls.forEach(([x,z],i)=>{if(!S.stalls.includes(i))L.push([x,z,3.2,'Collect from stall',()=>{S.stalls.push(i);save();chime();say('<p>Added to your collection. '+(S.stalls.length==1?'Snowflakes unlocked.':S.stalls.length==2?'Name tags unlocked.':'You visited every stall.')+'</p>')}])});return L}
+$('act').onclick=()=>near&&near[4]();
+$('bag').onclick=()=>say('<h3>Your collection</h3><p>Presents: '+S.gifts.length+' of 6<br>Market stalls: '+S.stalls.length+' of 3<br>Tree ornaments: '+S.tree.length+(S.tree.length>=10?' (Tree artist)':' (10 for Tree artist)')+'<br>Snowman: '+(S.balls==3?'built'+(S.snow.length>=8?', Best dressed':''):S.balls+' of 3 snowballs')+'</p>');
+$('snd').onclick=e=>{if(audio){audio.close();audio=null}else{audio=new AudioContext();chime()}e.target.textContent='Sound '+(audio?'on':'off')};
+$('snw').onclick=e=>{snowing=(snowing+1)%3;snow.geometry.setDrawRange(0,[1500,4000,0][snowing]);e.target.textContent='Snow: '+['soft','heavy','off'][snowing]};
+const hello=()=>$('hello').textContent='Merry Christmas, '+S.name;hello();
+$('set').onclick=()=>say('<h3>What’s your name?</h3><input aria-label="Your name" maxlength="16">',c=>{const i=c.querySelector('input');i.value=S.name;i.oninput=()=>{S.name=i.value||'friend';save();hello()}});
+const typing=e=>/INPUT|TEXTAREA/.test(e.target.tagName);
+onkeydown=e=>{if(typing(e))return;keys[e.code]=1;if(e.code=='KeyE'&&!mode&&near)near[4]();if(e.code=='Space')e.preventDefault()};onkeyup=e=>keys[e.code]=0;onblur=()=>keys={};
+$('jump').onpointerdown=()=>{if(!me.position.y)vy=7};
+const J=$('joy'),knob=J.firstChild;
+J.onpointerdown=J.onpointermove=e=>{if(e.type=='pointerdown')J.setPointerCapture(e.pointerId);if(!J.hasPointerCapture(e.pointerId))return;const r=J.getBoundingClientRect();let x=(e.clientX-r.left-50)/40,y=(e.clientY-r.top-50)/40,l=Math.max(1,Math.hypot(x,y));joy=[x/l,y/l];knob.style.transform=`translate(${joy[0]*30}px,${joy[1]*30}px)`};
+J.onpointerup=J.onpointercancel=()=>{joy=[0,0];knob.style.transform=''};
+const ray=new T.Raycaster(),el=ren.domElement;let ptr=null;
+const aim=e=>ray.setFromCamera({x:e.clientX/innerWidth*2-1,y:1-e.clientY/innerHeight*2},cam);
+function surface(){const h=ray.intersectObjects(mode=='tree'?hit:parts)[0];if(!h)return;const p=host[mode].worldToLocal(h.point.clone()),sh=SH[S.shape];if(mode=='tree')p.divide(V(sh[1],sh[2],sh[1]));const n=h.face.normal.clone();if(mode=='tree')n.divide(V(sh[1],sh[2],sh[1])).normalize();return{p:p.toArray(),n:n.toArray()}}
+el.onpointerdown=e=>{if(ptr)return;el.setPointerCapture(e.pointerId);ptr={id:e.pointerId,x:e.clientX,y:e.clientY,move:0};if(mode){aim(e);let o=ray.intersectObjects(made[mode],true)[0]?.object;while(o&&o.userData.i===undefined)o=o.parent;if(o){ptr.drag=sel=o.userData.i;ptr.before=JSON.stringify(S[mode]);panel()}}};
+el.onpointermove=e=>{if(!ptr||e.pointerId!=ptr.id)return;const dx=e.clientX-ptr.x,dy=e.clientY-ptr.y;ptr.x=e.clientX;ptr.y=e.clientY;ptr.move+=Math.abs(dx)+Math.abs(dy);
+if(ptr.drag!==undefined){aim(e);const s=surface();if(s&&ptr.move>6){Object.assign(S[mode][ptr.drag],s);draw(mode);ptr.moved=1}}else{yaw-=dx*.006;pitch=Math.max(.02,Math.min(1.2,pitch+dy*.004))}};
+el.onpointerup=el.onpointercancel=e=>{if(!ptr||e.pointerId!=ptr.id)return;if(ptr.moved){undo.push(ptr.before);redo=[];save()}else if(mode&&e.type=='pointerup'&&ptr.drag===undefined&&ptr.move<8&&type!='Scarf'&&type!='Hat'){aim(e);const s=surface();if(s){sel=-1;change(()=>S[mode].push({t:type,c:color,r:0,s:1,txt:S.name,...s}));chime()}}ptr=null};
+const clock=new T.Clock(),look=V(0,1.5,6);let t=0;
+ren.setAnimationLoop(()=>{const dt=Math.min(clock.getDelta(),.05);t+=dt;const P=me.position;
+let f=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)-joy[1],s=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+joy[0];
+if(!mode&&(f||s)){const l=Math.max(1,Math.hypot(f,s)),sp=6*dt/l,dx=(-Math.sin(yaw)*f+Math.cos(yaw)*s)*sp,dz=(-Math.cos(yaw)*f-Math.sin(yaw)*s)*sp;const ox=P.x,oz=P.z;P.x+=dx;P.z+=dz;me.rotation.y=Math.atan2(dx,dz);
+for(const[x,z,r]of walls){const a=P.x-x,b=P.z-z,d=Math.hypot(a,b),m=r+.4;if(d<m&&d>0){P.x=x+a/d*m;P.z=z+b/d*m}}
+const d=Math.hypot(P.x,P.z);if(d>33){P.x*=33/d;P.z*=33/d}rolled+=Math.hypot(P.x-ox,P.z-oz)/14;feet.forEach((o,i)=>o.position.z=Math.sin(t*12+i*3.14)*.22)}
+if(keys.Space&&!P.y&&!mode)vy=7;vy-=20*dt;P.y=Math.max(0,P.y+vy*dt);if(!P.y)vy=0;
+if(roll){const r=MB[S.balls][0]*Math.min(1,.3+.7*Math.min(1,rolled)),a=me.rotation.y;rolled=Math.min(1,rolled);roll.scale.setScalar(r);roll.position.set(P.x+Math.sin(a)*(r+.6),r,P.z+Math.cos(a)*(r+.6));roll.rotation.x=rolled*14}
+near=mode?null:spots().find(([x,z,r])=>Math.hypot(P.x-x,P.z-z)<r)||null;$('act').hidden=!near;if(near)$('act').textContent=near[3]+(roll&&near[0]==-17?' ('+Math.round(Math.min(1,rolled)*100)+'%)':'');
+const tg=mode?host[mode].position.clone().setY(mode=='tree'?3.6*SH[S.shape][2]:2.4):V(P.x,P.y+1.6,P.z);look.lerp(tg,1-Math.exp(-8*dt));
+cam.position.set(look.x+Math.sin(yaw)*Math.cos(pitch)*dist,look.y+Math.sin(pitch)*dist,look.z+Math.cos(yaw)*Math.cos(pitch)*dist);cam.lookAt(look);if(mode){cam.position.y-=1;cam.lookAt(look.x,look.y-1,look.z)}
+const a=snow.geometry.attributes.position;for(let i=0;i<a.count;i++){let y=a.getY(i)-dt*(1+i%3*.4);if(y<0)y=22;a.setY(i,y);a.setX(i,a.getX(i)+Math.sin(t+i)*dt*.3)}a.needsUpdate=true;
+for(const[p,o,off]of smoke){const k=(t*.2+off)%1;p.position.set(o.x+k*1.2,o.y+k*3,o.z);p.scale.setScalar(.6+k*1.8);p.material.opacity=.4*(1-k)}
+const q=t*.12;flyer.position.set(Math.cos(q)*38,19+Math.sin(t),Math.sin(q)*38);flyer.rotation.y=-q;
+lights.children.forEach((o,i)=>{if(o.isSprite)o.material.opacity=.5+.4*Math.sin(t*3+i)});
+ren.render(sc,cam)});
+</script></body></html>
